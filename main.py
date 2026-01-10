@@ -6,7 +6,7 @@ from schema_mapper import extract_field
 from schemas.document_schemas import SCHEMAS
 
 INPUT_FOLDER = "input_files"
-OUTPUT_FILE = "output/final_output.json"
+OUTPUT_FILE = "output_files/final_output.json"
 
 documents = []
 
