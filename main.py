@@ -1,43 +1,37 @@
-import os
-import json
-import zipfile
-from extract_text import extract_text_from_pdf
-from schema_mapper import extract_field
-from schemas.document_schemas import SCHEMAS
+import os, json
+from doc_type_detector import detect_document_type
+from extractors.invoice_extractor import extract_invoice
+from extractors.purchase_order_extractor import extract_purchase_order
+from extractors.sales_order_extractor import extract_sales_order
+from extractors.delivery_order_extractor import extract_delivery_order
+from linker.document_linker import link_documents
 
-INPUT_FOLDER = "input_files"
-OUTPUT_FILE = "output_files/final_output.json"
+EXTRACTORS = {
+    "invoice": extract_invoice,
+    "purchase_order": extract_purchase_order,
+    "sales_order": extract_sales_order,
+    "delivery_order": extract_delivery_order
+}
 
 documents = []
 
-# Handle ZIP files
-for file in os.listdir(INPUT_FOLDER):
-    if file.endswith(".zip"):
-        with zipfile.ZipFile(f"{INPUT_FOLDER}/{file}", 'r') as zip_ref:
-            zip_ref.extractall(INPUT_FOLDER)
-
-# Process PDFs
-for file in os.listdir(INPUT_FOLDER):
+for file in os.listdir("input_files"):
     if file.endswith(".pdf"):
-        print(f"\nProcessing {file}")
-        doc_type = input("Enter document type (invoice / purchase_order / sales_order / delivery_order): ")
+        path = os.path.join("input_files", file)
+        doc_type = detect_document_type(path)
+        if doc_type in EXTRACTORS:
+            data = EXTRACTORS[doc_type](path)
+            documents.append({
+                "document_type": doc_type,
+                "extracted_fields": data
+            })
 
-        text = extract_text_from_pdf(f"{INPUT_FOLDER}/{file}")
+os.makedirs("output_files", exist_ok=True)
 
-        extracted_fields = {}
-        for field in SCHEMAS[doc_type]:
-            extracted_fields[field] = extract_field(text, field)
+with open("output_files/extracted_documents.json", "w") as f:
+    json.dump(documents, f, indent=2)
 
-        documents.append({
-            "document_type": doc_type,
-            "extracted_fields": extracted_fields
-        })
+linked = link_documents(documents)
 
-final_json = {
-    "documents": documents
-}
-
-with open(OUTPUT_FILE, "w") as f:
-    json.dump(final_json, f, indent=2)
-
-print("\nJSON generated successfully")
+with open("output_files/linked_documents.json", "w") as f:
+    json.dump(linked, f, indent=2)
